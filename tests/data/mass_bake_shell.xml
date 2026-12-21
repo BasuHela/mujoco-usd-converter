@@ -1,0 +1,36 @@
+<mujoco model="mass_bake_shell">
+  <asset>
+    <mesh name="shell_mesh" builtin="sphere" params="3" inertia="shell" scale="0.1 0.1 0.1"/>
+  </asset>
+  <worldbody>
+    <!-- MuJoCo reads the density of a hollow collider as mass per area, but USD as mass per volume: the bodies are baked -->
+    <body name="shell_density" pos="0 0 1">
+      <freejoint/>
+      <geom type="box" size="0.05 0.1 0.2" shellinertia="true" density="10"/>
+    </body>
+    <body name="shell_mesh_density" pos="1 0 1">
+      <freejoint/>
+      <geom type="mesh" mesh="shell_mesh" density="10"/>
+    </body>
+    <body name="shell_and_solid" pos="3 0 1">
+      <freejoint/>
+      <geom type="box" size="0.05 0.1 0.2" mass="1"/>
+      <geom type="sphere" size="0.1" pos="0 0 0.3" shellinertia="true" density="10"/>
+    </body>
+    <!-- an explicit inertial takes precedence over the collider, so it is authored as in the source -->
+    <body name="shell_with_inertial" pos="4 0 1">
+      <freejoint/>
+      <inertial pos="0 0 0" mass="3" diaginertia="0.1 0.2 0.25"/>
+      <geom type="sphere" size="0.1" shellinertia="true" density="10"/>
+    </body>
+    <!-- USD describes a hollow collider with a mass, and a solid one with a density: both are left to USD accumulation -->
+    <body name="shell_mass" pos="2 0 1">
+      <freejoint/>
+      <geom type="sphere" size="0.1" shellinertia="true" mass="2"/>
+    </body>
+    <body name="solid" pos="5 0 1">
+      <freejoint/>
+      <geom type="box" size="0.05 0.1 0.2" density="1000"/>
+    </body>
+  </worldbody>
+</mujoco>

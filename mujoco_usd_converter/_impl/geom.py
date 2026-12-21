@@ -9,7 +9,7 @@ from .data import ConversionData, Tokens
 from .numpy import convert_color, convert_quatf, convert_vec3d
 from .utils import get_fromto_vectors, set_purpose, set_schema_attribute, set_transform
 
-__all__ = ["convert_geom", "get_geom_name"]
+__all__ = ["convert_geom", "get_geom_name", "has_shell_inertia"]
 
 
 def solref_to_stiffness_damping(solref) -> tuple[float, float]:
@@ -407,6 +407,13 @@ def create_physics_material(physics_materials: Usd.Prim, geom: mujoco.MjsGeom, d
 
 def _material_hash_close(a: tuple[float, ...], b: tuple[float, ...], tol: float = _MATERIAL_TOLERANCE) -> bool:
     return len(a) == len(b) and all(x == y or abs(x - y) < tol for x, y in zip(a, b))
+
+
+def has_shell_inertia(geom: mujoco.MjsGeom, data: ConversionData) -> bool:
+    """Whether MuJoCo concentrates the geom's mass on its surface, which a mesh geom takes from its mesh."""
+    if geom.type == mujoco.mjtGeom.mjGEOM_MESH:
+        return get_inertia_token(geom, data) == "shell"
+    return geom.typeinertia == mujoco.mjtGeomInertia.mjINERTIA_SHELL
 
 
 def get_inertia_token(geom: mujoco.MjsGeom, data: ConversionData) -> str:

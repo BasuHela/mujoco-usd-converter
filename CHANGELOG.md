@@ -9,6 +9,8 @@
 
 - Reused physics materials whose contact parameters match at the precision authored in USD
   - Models with many distinct physics materials also convert faster
+- Fixed the mass of bodies with hollow colliders that have a density, from `shellinertia` on a geom or `inertia="shell"` on a mesh
+  - The mass MuJoCo compiles is authored on the body, as MuJoCo reads that density as mass per area, but USD as mass per volume
 - Fixed implicit body-based weld poses for rotated bodies, so the initial joint frames agree with MuJoCo
 - Fixed `equality/connect` and `equality/weld` joints disabling collisions between their bodies in USD
   - `physics:collisionEnabled` is now authored `true` on those joints

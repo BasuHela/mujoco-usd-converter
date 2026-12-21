@@ -7,7 +7,7 @@ import usdex.core
 from pxr import Gf, Sdf, Tf, Usd, UsdGeom, UsdPhysics, Vt
 
 from .data import ConversionData, Tokens
-from .geom import convert_geom, get_geom_name
+from .geom import convert_geom, get_geom_name, has_shell_inertia
 from .joint import convert_joints
 from .numpy import convert_quatf, convert_vec3d
 from .utils import set_schema_attribute, set_transform
@@ -30,6 +30,9 @@ def requires_mass_bake(body: mujoco.MjsBody, data: ConversionData) -> bool:
     ``inertiagrouprange`` or massless. USD accumulates mass from every collider, and reads a
     zero mass or density as unspecified, inferring the collider's mass from its volume.
 
+    So does a hollow collider whose mass comes from its density. MuJoCo reads that density as
+    mass per area, but USD as mass per volume. One with an explicit mass is described faithfully.
+
     Bodies whose mass comes solely from colliders that MuJoCo counts are left alone: their mass
     is described as the source expressed it, and baking would override an author's implicit intent.
 
@@ -48,6 +51,8 @@ def requires_mass_bake(body: mujoco.MjsBody, data: ConversionData) -> bool:
         if geom.contype != 0 or geom.conaffinity != 0:
             if not counted or is_massless(geom):
                 return True  # a collider; USD accumulates mass that MuJoCo does not
+            if np.isnan(geom.mass) and has_shell_inertia(geom, data):
+                return True  # a hollow collider; USD reads its density in other units
         elif counted and not is_massless(geom):
             return True  # a visual; USD accumulates none of its mass
     return False

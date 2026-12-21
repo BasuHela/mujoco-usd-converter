@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025-2026 The Newton Developers
 # SPDX-License-Identifier: Apache-2.0
+import math
 import pathlib
 
 import mujoco
@@ -207,6 +208,39 @@ class TestBodies(ConverterTestCase):
         prim: Usd.Prim = stage.GetPrimAtPath("/mass_bake_inertiagrouprange/Geometry/counted_colliders")
         self.assertTrue(prim.HasAPI(UsdPhysics.RigidBodyAPI))
         self.assertFalse(prim.HasAPI(UsdPhysics.MassAPI))
+
+    def test_mass_baked_when_a_hollow_collider_has_a_density(self):
+        """Bake bodies whose mass depends on the density of a hollow collider.
+
+        MuJoCo reads that density as mass per area, but USD as mass per volume. A hollow collider
+        with a mass is left to USD accumulation, like a solid one.
+        """
+        model = pathlib.Path("./tests/data/mass_bake_shell.xml")
+        asset: Sdf.AssetPath = mujoco_usd_converter.Converter().convert(model, self.tmpDir(model.stem))
+        stage: Usd.Stage = Usd.Stage.Open(asset.path)
+
+        box_area = 8 * (0.05 * 0.1 + 0.05 * 0.2 + 0.1 * 0.2)
+        sphere_area = 4 * math.pi * 0.1**2
+        expected_mass = {"shell_density": 10 * box_area, "shell_and_solid": 1 + 10 * sphere_area}
+        compiled = mujoco.MjModel.from_xml_path(str(model))
+        for name in ("shell_density", "shell_mesh_density", "shell_and_solid"):
+            with self.subTest(body=name):
+                prim: Usd.Prim = stage.GetPrimAtPath(f"/mass_bake_shell/Geometry/{name}")
+                self.assertTrue(prim.HasAPI(UsdPhysics.MassAPI))
+                mass_api = UsdPhysics.MassAPI(prim)
+                body = compiled.body(name)
+                self.assertAlmostEqual(mass_api.GetMassAttr().Get(), expected_mass.get(name, body.mass[0]), places=5)
+                self.assertTrue(Gf.IsClose(mass_api.GetCenterOfMassAttr().Get(), Gf.Vec3f(*body.ipos.tolist()), 1e-6))
+                self.assertTrue(Gf.IsClose(mass_api.GetDiagonalInertiaAttr().Get(), Gf.Vec3f(*body.inertia.tolist()), 1e-6))
+
+        inertial = UsdPhysics.MassAPI(stage.GetPrimAtPath("/mass_bake_shell/Geometry/shell_with_inertial"))
+        self.assertAlmostEqual(inertial.GetMassAttr().Get(), 3.0, places=5)
+
+        for name in ("shell_mass", "solid"):
+            with self.subTest(body=name):
+                prim: Usd.Prim = stage.GetPrimAtPath(f"/mass_bake_shell/Geometry/{name}")
+                self.assertTrue(prim.HasAPI(UsdPhysics.RigidBodyAPI))
+                self.assertFalse(prim.HasAPI(UsdPhysics.MassAPI))
 
     def test_mass_baked_onto_the_right_body_through_attach(self):
         """Bake each body's own mass when attaching has shifted the compiled body ids.
